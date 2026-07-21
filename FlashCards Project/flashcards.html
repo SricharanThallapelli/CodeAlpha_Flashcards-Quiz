@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>Card Catalog — Flashcard Study App</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,500;0,700;1,500&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:      #F3ECDC;
+    --paper-dark: #E7D9BE;
+    --card:       #FBF7EC;
+    --ink:        #2A2333;
+    --ink-soft:   #5B5468;
+    --maroon:     #7B2D2D;
+    --maroon-dark:#5E2020;
+    --gold:       #A9822F;
+    --rule:       #C9B98F;
+    --shadow: 0 18px 40px -12px rgba(42,35,51,0.35);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 8%, rgba(169,130,47,0.08), transparent 40%),
+      radial-gradient(circle at 85% 92%, rgba(123,45,45,0.07), transparent 45%),
+      var(--paper);
+    font-family:'Inter', sans-serif;
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    padding:48px 20px 80px;
+  }
+  .stage{ width:100%; max-width:640px; }
+  header{ text-align:center; margin-bottom:34px; }
+  .eyebrow{
+    font-family:'IBM Plex Mono', monospace;
+    letter-spacing:.22em; text-transform:uppercase;
+    font-size:11.5px; color:var(--maroon); margin-bottom:10px;
+  }
+  h1{
+    font-family:'Playfair Display', serif;
+    font-weight:700; font-size:clamp(32px, 5vw, 44px);
+    margin:0 0 8px;
+  }
+  .sub{ color:var(--ink-soft); font-size:14.5px; }
+  .index-bar{
+    display:flex; align-items:center; justify-content:space-between;
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px;
+    color:var(--ink-soft); padding:0 6px 14px;
+    border-bottom:1px solid var(--rule); margin-bottom:26px;
+  }
+  .index-bar b{ color:var(--ink); }
+  .manage-toggle{
+    font-family:'Inter', sans-serif; font-weight:600; font-size:13px;
+    color:var(--maroon); background:none; border:none; cursor:pointer;
+  }
+  .manage-toggle:hover{ color:var(--maroon-dark); text-decoration:underline; }
+  .card-wrap{ perspective:1600px; margin-bottom:26px; }
+  .tab{
+    width:150px; height:26px; margin:0 0 -1px 28px;
+    background:var(--maroon); border-radius:8px 8px 0 0;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'IBM Plex Mono', monospace; font-size:10.5px;
+    letter-spacing:.14em; color:#F3ECDC; text-transform:uppercase;
+  }
+  .card{
+    position:relative; width:100%; min-height:300px;
+    transform-style:preserve-3d;
+    transition:transform .55s cubic-bezier(.4,.2,.2,1);
+    cursor:pointer;
+  }
+  .card.flipped{ transform:rotateY(180deg); }
+  .face{
+    position:absolute; inset:0; backface-visibility:hidden;
+    background:var(--card); border:1px solid var(--rule);
+    border-radius:4px 14px 14px 4px; box-shadow:var(--shadow);
+    padding:38px 34px 30px; display:flex; flex-direction:column;
+    background-image:
+      repeating-linear-gradient(180deg, transparent 0 37px, rgba(123,45,45,0.07) 37px 38px);
+  }
+  .face::before{
+    content:""; position:absolute; left:56px; top:0; bottom:0; width:1px;
+    background:rgba(123,45,45,0.25);
+  }
+  .face .kicker{
+    font-family:'IBM Plex Mono', monospace; font-size:11px;
+    letter-spacing:.16em; text-transform:uppercase;
+    color:var(--gold); margin:0 0 14px 24px;
+  }
+  .face .content{
+    font-family:'Playfair Display', serif; font-size:23px; line-height:1.5;
+    margin:0 24px 0 24px; flex:1; display:flex; align-items:center;
+  }
+  .face.back{ transform:rotateY(180deg); }
+  .face.back .kicker{ color:var(--maroon); }
+  .hint{ font-size:12px; color:var(--ink-soft); text-align:center; margin-top:auto; padding-top:14px; }
+  .controls{ display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:10px; }
+  button{ font-family:'Inter', sans-serif; cursor:pointer; }
+  .btn{
+    border:1px solid var(--ink); background:var(--ink); color:var(--paper);
+    padding:11px 20px; border-radius:999px; font-size:14px; font-weight:600;
+    transition:transform .12s ease, box-shadow .12s ease, opacity .15s ease;
+  }
+  .btn:hover{ transform:translateY(-1px); box-shadow:0 6px 14px -6px rgba(0,0,0,0.4); }
+  .btn:disabled{ opacity:.35; cursor:not-allowed; transform:none; box-shadow:none; }
+  .btn.ghost{ background:transparent; color:var(--ink); }
+  .btn.maroon{ background:var(--maroon); border-color:var(--maroon); }
+  .btn.maroon:hover{ background:var(--maroon-dark); }
+  .show-answer{
+    display:block; margin:0 auto 28px; background:none; border:none;
+    font-family:'IBM Plex Mono', monospace; font-size:12.5px;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--maroon);
+    border-bottom:1px dashed var(--maroon); padding-bottom:2px;
+  }
+  .show-answer:hover{ color:var(--maroon-dark); }
+  .drawer-backdrop{
+    position:fixed; inset:0; background:rgba(20,16,24,0.45);
+    opacity:0; pointer-events:none; transition:opacity .25s ease; z-index:5;
+  }
+  .drawer-backdrop.open{ opacity:1; pointer-events:auto; }
+  .drawer{
+    position:fixed; top:0; right:0; height:100%; width:min(420px, 92vw);
+    background:var(--paper-dark); border-left:1px solid var(--rule);
+    box-shadow:-18px 0 40px -14px rgba(0,0,0,0.35);
+    transform:translateX(100%); transition:transform .32s cubic-bezier(.4,.1,.2,1);
+    z-index:6; padding:30px 26px; overflow-y:auto;
+  }
+  .drawer.open{ transform:translateX(0); }
+  .drawer h2{ font-family:'Playfair Display', serif; font-size:24px; margin:0 0 4px; }
+  .drawer .drawer-sub{ font-size:13px; color:var(--ink-soft); margin-bottom:20px; }
+  .drawer .close{ position:absolute; top:24px; right:24px; background:none; border:none; font-size:20px; color:var(--ink-soft); }
+  .field{ margin-bottom:16px; }
+  .field label{
+    display:block; font-family:'IBM Plex Mono', monospace; font-size:11px;
+    letter-spacing:.1em; text-transform:uppercase; color:var(--maroon); margin-bottom:6px;
+  }
+  .field textarea, .field input{
+    width:100%; border:1px solid var(--rule); border-radius:8px; padding:10px 12px;
+    font-family:'Inter',sans-serif; font-size:14px; background:var(--card); color:var(--ink); resize:vertical;
+  }
+  .field textarea{ min-height:64px; }
+  .field textarea:focus, .field input:focus{ outline:2px solid var(--maroon); outline-offset:1px; }
+  .drawer-actions{ display:flex; gap:10px; margin:6px 0 26px; }
+  .drawer-actions .btn{ flex:1; text-align:center; }
+  .deck-list{ border-top:1px solid var(--rule); padding-top:16px; }
+  .deck-list h3{
+    font-family:'IBM Plex Mono', monospace; font-size:12px; letter-spacing:.12em;
+    text-transform:uppercase; color:var(--ink-soft); margin:0 0 12px;
+  }
+  .deck-item{
+    background:var(--card); border:1px solid var(--rule); border-radius:8px;
+    padding:10px 12px; margin-bottom:9px; display:flex; align-items:flex-start; gap:10px;
+  }
+  .deck-item .num{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--gold); padding-top:2px; min-width:20px; }
+  .deck-item .txt{ flex:1; font-size:13px; line-height:1.4; }
+  .deck-item .txt .q{ font-weight:600; margin-bottom:2px; }
+  .deck-item .txt .a{ color:var(--ink-soft); }
+  .deck-item .row-actions{ display:flex; flex-direction:column; gap:6px; }
+  .icon-btn{ background:none; border:none; font-size:13px; color:var(--ink-soft); padding:2px 4px; }
+  .icon-btn:hover{ color:var(--maroon); }
+  .deck-item.current{ border-color:var(--maroon); }
+  .empty-note{ font-size:13px; color:var(--ink-soft); text-align:center; padding:20px 0; }
+  .status-line{ font-family:'IBM Plex Mono', monospace; font-size:11px; color:var(--ink-soft); text-align:center; margin-top:6px; min-height:16px; }
+  @media (max-width: 480px){
+    .face{ padding:30px 22px 24px; }
+    .face .content{ font-size:19px; margin-left:14px; }
+    .face .kicker{ margin-left:14px; }
+    .face::before{ display:none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="stage">
+  <header>
+    <div class="eyebrow">— The Study Drawer —</div>
+    <h1>Card Catalog</h1>
+    <div class="sub">Flip. Recall. Next card.</div>
+  </header>
+
+  <div class="index-bar">
+    <span>Card <b id="cardPos">1</b> of <b id="cardTotal">0</b></span>
+    <button class="manage-toggle" id="openDrawerBtn">✎ Manage Deck</button>
+  </div>
+
+  <div class="card-wrap">
+    <div class="tab" id="deckTab">QUESTION</div>
+    <div class="card" id="card">
+      <div class="face front">
+        <div class="kicker">Question</div>
+        <div class="content" id="questionText">Loading your deck…</div>
+        <div class="hint">Tap the card, or press "Show Answer" below</div>
+      </div>
+      <div class="face back">
+        <div class="kicker">Answer</div>
+        <div class="content" id="answerText"></div>
+        <div class="hint">Tap the card to flip back</div>
+      </div>
+    </div>
+  </div>
+
+  <button class="show-answer" id="flipBtn">Show Answer</button>
+
+  <div class="controls">
+    <button class="btn ghost" id="prevBtn">← Previous</button>
+    <button class="btn maroon" id="editBtn">Edit This Card</button>
+    <button class="btn ghost" id="nextBtn">Next →</button>
+  </div>
+  <div class="status-line" id="statusLine"></div>
+</div>
+
+<div class="drawer-backdrop" id="backdrop"></div>
+<div class="drawer" id="drawer">
+  <button class="close" id="closeDrawerBtn" aria-label="Close">✕</button>
+  <h2 id="drawerTitle">Add a Card</h2>
+  <div class="drawer-sub" id="drawerSub">Write a question and its answer.</div>
+
+  <div class="field">
+    <label>Question (front)</label>
+    <textarea id="qInput" placeholder="e.g. What is the powerhouse of the cell?"></textarea>
+  </div>
+  <div class="field">
+    <label>Answer (back)</label>
+    <textarea id="aInput" placeholder="e.g. The mitochondria"></textarea>
+  </div>
+
+  <div class="drawer-actions">
+    <button class="btn maroon" id="saveBtn">Save Card</button>
+    <button class="btn ghost" id="cancelEditBtn" style="display:none;">Cancel Edit</button>
+  </div>
+
+  <div class="deck-list">
+    <h3 id="deckCountLabel">All Cards</h3>
+    <div id="deckList"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const STORAGE_KEY = 'flashcards_deck_v1';
+
+  const DEFAULT_DECK = [
+    { q: "What is the powerhouse of the cell?", a: "The mitochondria." },
+    { q: "What is the capital of Japan?", a: "Tokyo." },
+    { q: "What does HTML stand for?", a: "HyperText Markup Language." },
+    { q: "What is the square root of 144?", a: "12." },
+    { q: "Who wrote 'Romeo and Juliet'?", a: "William Shakespeare." }
+  ];
+
+  let deck = [];
+  let currentIndex = 0;
+  let editingIndex = null; // null = adding new card
+
+  const cardEl = document.getElementById('card');
+  const questionText = document.getElementById('questionText');
+  const answerText = document.getElementById('answerText');
+  const cardPos = document.getElementById('cardPos');
+  const cardTotal = document.getElementById('cardTotal');
+  const flipBtn = document.getElementById('flipBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const editBtn = document.getElementById('editBtn');
+  const statusLine = document.getElementById('statusLine');
+  const deckTab = document.getElementById('deckTab');
+
+  const drawer = document.getElementById('drawer');
+  const backdrop = document.getElementById('backdrop');
+  const openDrawerBtn = document.getElementById('openDrawerBtn');
+  const closeDrawerBtn = document.getElementById('closeDrawerBtn');
+  const drawerTitle = document.getElementById('drawerTitle');
+  const drawerSub = document.getElementById('drawerSub');
+  const qInput = document.getElementById('qInput');
+  const aInput = document.getElementById('aInput');
+  const saveBtn = document.getElementById('saveBtn');
+  const cancelEditBtn = document.getElementById('cancelEditBtn');
+  const deckList = document.getElementById('deckList');
+  const deckCountLabel = document.getElementById('deckCountLabel');
+
+  function loadDeck(){
+    try{
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        const parsed = JSON.parse(raw);
+        if(Array.isArray(parsed) && parsed.length){ deck = parsed; return; }
+      }
+      deck = DEFAULT_DECK.slice();
+      saveDeck();
+    }catch(err){
+      deck = DEFAULT_DECK.slice();
+    }
+  }
+
+  function saveDeck(){
+    try{
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(deck));
+    }catch(err){
+      showStatus('Could not save changes.');
+    }
+  }
+
+  function showStatus(msg){
+    statusLine.textContent = msg;
+    if(msg){ setTimeout(()=>{ if(statusLine.textContent === msg) statusLine.textContent=''; }, 2600); }
+  }
+
+  function renderCard(){
+    if(deck.length === 0){
+      questionText.textContent = "Your deck is empty. Add a card to begin.";
+      answerText.textContent = "";
+      cardPos.textContent = "0";
+      cardTotal.textContent = "0";
+      cardEl.classList.remove('flipped');
+      flipBtn.disabled = true;
+      prevBtn.disabled = true;
+      nextBtn.disabled = true;
+      editBtn.disabled = true;
+      deckTab.textContent = "EMPTY";
+      return;
+    }
+    flipBtn.disabled = false;
+    prevBtn.disabled = false;
+    nextBtn.disabled = false;
+    editBtn.disabled = false;
+
+    if(currentIndex >= deck.length) currentIndex = deck.length - 1;
+    if(currentIndex < 0) currentIndex = 0;
+
+    const c = deck[currentIndex];
+    questionText.textContent = c.q;
+    answerText.textContent = c.a;
+    cardPos.textContent = String(currentIndex + 1);
+    cardTotal.textContent = String(deck.length);
+    cardEl.classList.remove('flipped');
+    deckTab.textContent = "QUESTION";
+  }
+
+  function renderDeckList(){
+    deckCountLabel.textContent = `All Cards (${deck.length})`;
+    deckList.innerHTML = '';
+    if(deck.length === 0){
+      deckList.innerHTML = '<div class="empty-note">No cards yet — add your first one above.</div>';
+      return;
+    }
+    deck.forEach((c, i)=>{
+      const item = document.createElement('div');
+      item.className = 'deck-item' + (i === currentIndex ? ' current' : '');
+      item.innerHTML = `
+        <div class="num">${String(i+1).padStart(2,'0')}</div>
+        <div class="txt">
+          <div class="q">${escapeHtml(c.q)}</div>
+          <div class="a">${escapeHtml(c.a)}</div>
+        </div>
+        <div class="row-actions">
+          <button class="icon-btn" data-action="jump" data-i="${i}" title="Go to card">↦</button>
+          <button class="icon-btn" data-action="edit" data-i="${i}" title="Edit">✎</button>
+          <button class="icon-btn" data-action="delete" data-i="${i}" title="Delete">🗑</button>
+        </div>
+      `;
+      deckList.appendChild(item);
+    });
+  }
+
+  function escapeHtml(str){
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function toggleFlip(){
+    if(deck.length === 0) return;
+    cardEl.classList.toggle('flipped');
+    deckTab.textContent = cardEl.classList.contains('flipped') ? "ANSWER" : "QUESTION";
+  }
+
+  cardEl.addEventListener('click', toggleFlip);
+  flipBtn.addEventListener('click', toggleFlip);
+
+  prevBtn.addEventListener('click', ()=>{
+    if(deck.length === 0) return;
+    currentIndex = (currentIndex - 1 + deck.length) % deck.length;
+    renderCard();
+  });
+
+  nextBtn.addEventListener('click', ()=>{
+    if(deck.length === 0) return;
+    currentIndex = (currentIndex + 1) % deck.length;
+    renderCard();
+  });
+
+  editBtn.addEventListener('click', ()=>{
+    if(deck.length === 0) return;
+    startEdit(currentIndex);
+    openDrawer();
+  });
+
+  function openDrawer(){
+    drawer.classList.add('open');
+    backdrop.classList.add('open');
+    renderDeckList();
+  }
+  function closeDrawer(){
+    drawer.classList.remove('open');
+    backdrop.classList.remove('open');
+    resetForm();
+  }
+  openDrawerBtn.addEventListener('click', openDrawer);
+  closeDrawerBtn.addEventListener('click', closeDrawer);
+  backdrop.addEventListener('click', closeDrawer);
+
+  function resetForm(){
+    editingIndex = null;
+    qInput.value = '';
+    aInput.value = '';
+    drawerTitle.textContent = 'Add a Card';
+    drawerSub.textContent = 'Write a question and its answer.';
+    cancelEditBtn.style.display = 'none';
+    saveBtn.textContent = 'Save Card';
+  }
+
+  function startEdit(i){
+    editingIndex = i;
+    qInput.value = deck[i].q;
+    aInput.value = deck[i].a;
+    drawerTitle.textContent = 'Edit Card';
+    drawerSub.textContent = `Editing card ${i+1} of ${deck.length}.`;
+    cancelEditBtn.style.display = 'block';
+    saveBtn.textContent = 'Update Card';
+    renderDeckList();
+  }
+
+  cancelEditBtn.addEventListener('click', resetForm);
+
+  saveBtn.addEventListener('click', ()=>{
+    const q = qInput.value.trim();
+    const a = aInput.value.trim();
+    if(!q || !a){
+      showStatus('Please fill in both the question and the answer.');
+      return;
+    }
+    if(editingIndex === null){
+      deck.push({ q, a });
+      currentIndex = deck.length - 1;
+    } else {
+      deck[editingIndex] = { q, a };
+    }
+    saveDeck();
+    renderCard();
+    renderDeckList();
+    resetForm();
+    showStatus('Saved.');
+  });
+
+  deckList.addEventListener('click', (e)=>{
+    const btn = e.target.closest('.icon-btn');
+    if(!btn) return;
+    const i = parseInt(btn.dataset.i, 10);
+    const action = btn.dataset.action;
+
+    if(action === 'jump'){
+      currentIndex = i;
+      renderCard();
+      renderDeckList();
+    } else if(action === 'edit'){
+      startEdit(i);
+    } else if(action === 'delete'){
+      if(deck.length <= 1){
+        const ok = confirm('Delete the last card in your deck?');
+        if(!ok) return;
+      }
+      deck.splice(i, 1);
+      if(currentIndex >= i) currentIndex = Math.max(0, currentIndex - 1);
+      saveDeck();
+      renderCard();
+      renderDeckList();
+      if(editingIndex === i) resetForm();
+      showStatus('Deleted.');
+    }
+  });
+
+  document.addEventListener('keydown', (e)=>{
+    if(drawer.classList.contains('open')) return;
+    if(e.key === 'ArrowRight') nextBtn.click();
+    if(e.key === 'ArrowLeft') prevBtn.click();
+    if(e.key === ' '){ e.preventDefault(); toggleFlip(); }
+  });
+
+  loadDeck();
+  renderCard();
+})();
+</script>
+</body>
+</html>
